@@ -1,4 +1,7 @@
 # coding=utf-8
+import logging
+
+import numpy as np
 import pytest
 from sklearn.datasets import make_classification
 from sklearn.metrics import roc_auc_score
@@ -10,6 +13,22 @@ except ImportError:
 
 from mla.ensemble import RandomForestClassifier
 from mla.pca import PCA
+
+
+@pytest.mark.parametrize("solver", ["svd", "eigen"])
+@pytest.mark.parametrize("n_components", [1, 2])
+def test_pca_orders_components_by_explained_variance(solver, n_components, caplog):
+    # The second axis accounts for four fifths of the total variance.
+    X = np.array([[1.0, 0.0], [-1.0, 0.0], [0.0, 2.0], [0.0, -2.0]])
+    pca = PCA(n_components, solver=solver)
+    with caplog.at_level(logging.INFO):
+        pca.fit(X)
+
+    ratios = np.fromstring(caplog.messages[-1].split("[")[1].strip("]"), sep=" ")
+    np.testing.assert_allclose(ratios, [0.8, 0.2][:n_components])
+    # The sign of a principal axis is arbitrary.
+    expected = X[:, ::-1][:, :n_components]
+    np.testing.assert_allclose(np.abs(pca.transform(X)), np.abs(expected), atol=1e-12)
 
 
 @pytest.fixture
